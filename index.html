@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#176B43">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SmartOps">
+  <title>Koperasi SmartOps</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    html,body{margin:0;min-height:100%;background:#F1F6F3;color:#1B2B22;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+    #ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+    #ld img{height:112px;border-radius:24px}#ld h1{margin:0;font-size:20px;color:#176B43}#ld p{margin:0;opacity:.75;max-width:420px;line-height:1.5}
+    .sp{width:30px;height:30px;border:3px solid #DCE6E0;border-top-color:#176B43;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+    button{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;background:#176B43;color:#fff}
+  </style>
+</head>
+<body>
+  <div id="ld"><img src="icons/icon-192.png" alt="Logo SmartOps"><h1>Koperasi SmartOps</h1><div class="sp" id="sp"></div><p id="msg">Memuat aplikasi…</p><button id="rt" hidden>Coba lagi</button></div>
+  <script src="config.js"></script>
+  <script>
+  /* Pemuat: ambil tampilan aplikasi dari Apps Script (doPost "appShell") tanpa cookie akun Google,
+     lalu tampilkan. Panggilan data berikutnya juga lewat doPost (lihat rpcFetch di aplikasi). */
+  (function () {
+    var cfg = window.SO_CONFIG || {}, url = cfg.GAS_URL || '';
+    var msg = document.getElementById('msg'), rt = document.getElementById('rt'), sp = document.getElementById('sp');
+    var valid = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url) || (cfg.DEV === true && /^http:\/\/localhost:\d+\/exec$/.test(url));
+    if (!valid) { sp.hidden = true; msg.textContent = 'Aplikasi belum dikonfigurasi: isi GAS_URL di config.js.'; return; }
+    window.SO_GAS_URL = url;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+    function show(html) { document.open(); document.write(html); document.close(); }
+    function fail(text) { sp.hidden = true; msg.textContent = text; rt.hidden = false; }
+    function load() {
+      sp.hidden = false; rt.hidden = true; msg.textContent = 'Memuat aplikasi…';
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'appShell', args: [] }),
+        redirect: 'follow', credentials: 'omit', cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (res) {
+          if (!res || !res.ok || !res.data || !res.data.html) throw new Error('respons tidak lengkap');
+          try { localStorage.setItem('so_shell', res.data.html); } catch (e) {}
+          show(res.data.html);
+        })
+        .catch(function () {
+          var cached = null; try { cached = localStorage.getItem('so_shell'); } catch (e) {}
+          if (cached && !navigator.onLine) { show(cached); return; }
+          fail(navigator.onLine ? 'Gagal memuat aplikasi dari server koperasi. Periksa koneksi lalu coba lagi.' : 'Tidak ada koneksi internet. Sambungkan lalu coba lagi.');
+        });
+    }
+    rt.onclick = load;
+    load();
+  })();
+  </script>
+</body>
+</html>
